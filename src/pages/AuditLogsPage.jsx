@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react'
 import { auditApi } from '../services/api.js'
-import { PageHeader, LoadingSpinner, EmptyState, Badge } from '../components/ui.jsx'
+import { PageHeader, LoadingSpinner, EmptyState, Badge, formatRs } from '../components/ui.jsx'
 import { Shield, RefreshCw, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from 'lucide-react'
 import { formatSLShort } from '../utils/timezone.js'
 import { format, subDays, addDays } from 'date-fns'
@@ -26,6 +26,31 @@ const PAGE_SIZE = 50
 
 // Returns today's date string in yyyy-MM-dd (local machine date)
 const todayStr = () => format(new Date(), 'yyyy-MM-dd')
+
+const normalizeAuditValue = (value) => {
+  if (!value) return null
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value)
+    } catch {
+      return null
+    }
+  }
+  return typeof value === 'object' ? value : null
+}
+
+const getCreditPaidAmount = (log) => {
+  if (String(log?.entityType || '').toUpperCase() !== 'CREDIT') return null
+
+  const oldValue = normalizeAuditValue(log.oldValue)
+  const newValue = normalizeAuditValue(log.newValue)
+  if (!oldValue || !newValue) return null
+  if (oldValue.isPaid === newValue.isPaid || !newValue.isPaid) return null
+
+  const amount = newValue.amount ?? oldValue.amount
+  const numericAmount = Number(amount)
+  return Number.isFinite(numericAmount) ? numericAmount : null
+}
 
 export default function AuditLogsPage() {
   const [selectedDate, setSelectedDate] = useState(new Date())
@@ -187,7 +212,9 @@ export default function AuditLogsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {paged.map((log) => (
+                    {paged.map((log) => {
+                      const creditPaidAmount = getCreditPaidAmount(log)
+                      return (
                       <>
                         <tr key={log.id}
                           className={`border-b border-gray-50 transition-colors ${(log.oldValue || log.newValue) ? 'cursor-pointer hover:bg-gray-50' : ''}`}
@@ -220,6 +247,11 @@ export default function AuditLogsPage() {
                         {expanded === log.id && (
                           <tr key={`${log.id}-detail`} className="bg-gray-50">
                             <td colSpan={6} className="px-4 py-3">
+                              {creditPaidAmount !== null && (
+                                <div className="mb-3 rounded border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
+                                  Credit amount marked as paid: <span className="font-semibold">{formatRs(creditPaidAmount)}</span>
+                                </div>
+                              )}
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono">
                                 {log.oldValue && (
                                   <div>
@@ -242,7 +274,7 @@ export default function AuditLogsPage() {
                           </tr>
                         )}
                       </>
-                    ))}
+                    )})}
                   </tbody>
                 </table>
 

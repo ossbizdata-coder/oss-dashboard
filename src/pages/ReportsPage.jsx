@@ -1,21 +1,20 @@
 import { useState, useEffect } from 'react'
-import { dailyCashApi, salaryApi, creditApi, reportApi } from '../services/api.js'
+import { dailyCashApi, salaryApi, reportApi } from '../services/api.js'
 import { PageHeader, LoadingSpinner, EmptyState, formatRs } from '../components/ui.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { BarChart3, AlertCircle } from 'lucide-react'
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, LabelList
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
 } from 'recharts'
 import useBusinessSettings from '../hooks/useBusinessSettings.js'
 import {
   calculateReloadAdjustedProfit,
   getTotalFixedMonthlyExpenses,
-  sanitizeDisplayText,
   toNumber,
 } from '../utils/businessSettings.js'
+import { formatSLT } from '../utils/timezone.js'
 
 const SHOP_NAMES = { CAFE: 'Cafe', BOOKSHOP: 'Bookshop', FOODHUT: 'Food Hut' }
-const COLORS = ['#22c55e', '#3f51b5', '#ef4444', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899']
 const getReloadByShop = (expenseItems = []) => {
   if (!Array.isArray(expenseItems)) return {}
   return expenseItems.reduce((acc, item) => {
@@ -34,9 +33,6 @@ export default function ReportsPage() {
   const [selectedMonth, setSelectedMonth] = useState(new Date())
   const [businessSettings] = useBusinessSettings(selectedMonth)
   const [shopData, setShopData] = useState([])
-  const [expenseData, setExpenseData] = useState([])
-  const [topItemsData, setTopItemsData] = useState([])
-  const [creditData, setCreditData] = useState([])
   const [profitData, setProfitData] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -51,10 +47,9 @@ export default function ReportsPage() {
     try {
       const salaryPromise = isSuperAdmin ? salaryApi.getAdminMonthly(year, month) : Promise.resolve({ data: [] })
 
-      const [summary, monthlyExpenses, allCredits, salaries] = await Promise.allSettled([
+      const [summary, monthlyExpenses, salaries] = await Promise.allSettled([
         dailyCashApi.getMonthlySummary(year, month),
         reportApi.getMonthlyExpenseItems(year, month),
-        creditApi.getAll(),
         salaryPromise,
       ])
       const monthlyExpenseItems = monthlyExpenses.status === 'fulfilled'
@@ -70,8 +65,7 @@ export default function ReportsPage() {
           .filter((shop) => SHOP_NAMES[shop.shopCode])
           .map((shop) => {
             const sales = toNumber(shop.totalSales)
-            const credits = toNumber(shop.totalCredits)
-            const cash = Math.max(0, sales - credits)
+            const cash = Math.max(0, sales - toNumber(shop.totalCredits))
             const expenses = toNumber(shop.totalExpenses)
             const profit = calculateReloadAdjustedProfit(sales, reloadByShop[shop.shopCode] || 0)
             const margin = sales > 0 ? (profit / sales) * 100 : 0
@@ -80,7 +74,6 @@ export default function ReportsPage() {
               name: SHOP_NAMES[shop.shopCode] || shop.shopCode,
               code: shop.shopCode,
               cash,
-              credits,
               revenue: sales,
               expenses,
               profit,
@@ -91,43 +84,6 @@ export default function ReportsPage() {
       } else {
         setShopData([])
       }
-
-      if (monthlyExpenseItems.length > 0) {
-        const groupedByType = {}
-        const groupedByItem = {}
-
-        monthlyExpenseItems.forEach((item) => {
-          const amount = toNumber(item.amount)
-          const typeName = sanitizeDisplayText(item.expenseTypeName, 'Other')
-          const itemName = sanitizeDisplayText(item.description, typeName)
-
-          groupedByType[typeName] = (groupedByType[typeName] || 0) + amount
-          groupedByItem[itemName] = (groupedByItem[itemName] || 0) + amount
-        })
-
-        setExpenseData(
-          Object.entries(groupedByType)
-            .map(([name, value]) => ({ name, value }))
-            .sort((left, right) => right.value - left.value)
-        )
-        setTopItemsData(
-          Object.entries(groupedByItem)
-            .map(([name, value]) => ({ name, value }))
-            .sort((left, right) => right.value - left.value)
-        )
-      } else {
-        setExpenseData([])
-        setTopItemsData([])
-      }
-
-      const filteredCredits = allCredits.status === 'fulfilled'
-        ? (allCredits.value.data || []).filter((credit) => String(credit.transactionDate || '').startsWith(monthKey))
-        : []
-
-      setCreditData([
-        { name: 'Paid', value: filteredCredits.filter((credit) => credit.isPaid).reduce((sum, credit) => sum + toNumber(credit.amount), 0) },
-        { name: 'Unpaid', value: filteredCredits.filter((credit) => !credit.isPaid).reduce((sum, credit) => sum + toNumber(credit.amount), 0) },
-      ])
 
       if (isSuperAdmin && salaries.status === 'fulfilled') {
         const totalSalaries = (salaries.value.data || []).reduce((sum, row) => sum + toNumber(row.totalSalary), 0)
@@ -160,13 +116,48 @@ export default function ReportsPage() {
   const totalRevenue = shopData.reduce((sum, item) => sum + item.revenue, 0)
   const totalExpenses = shopData.reduce((sum, item) => sum + item.expenses, 0)
   const totalProfit = shopData.reduce((sum, item) => sum + item.profit, 0)
-  const hasData = shopData.length > 0 || expenseData.length > 0 || topItemsData.length > 0 || creditData.some((item) => item.value > 0)
+  const businessSummaryRows = [
+    { label: 'Reporting Period', value: `${year}-${String(month).padStart(2, '0')}` },
+    { label: 'Generated On (SLT)', value: formatSLT(new Date()) },
+    { label: 'Gross Sales', value: formatRs(totalRevenue) },
+    { label: 'Operating Expenses', value: formatRs(totalExpenses) },
+    { label: 'Gross Profit', value: formatRs(totalProfit) },
+    ...(isSuperAdmin && profitData
+      ? [
+          { label: 'Staff Salaries', value: formatRs(profitData.totalSalaries) },
+          { label: 'Fixed Monthly Expenses', value: formatRs(profitData.fixedMonthlyExpenses) },
+          { label: 'Net Profit', value: formatRs(profitData.netProfit) },
+        ]
+      : []),
+  ]
+  const hasData = shopData.length > 0
+  const reportSubject = `Business Summary Report - ${monthKey}`
+  const reportLines = [
+    'OSS Dashboard Business Summary',
+    `Period: ${monthKey}`,
+    '',
+    ...businessSummaryRows.map((row) => `${row.label}: ${row.value}`),
+    '',
+    'Department Financial Breakdown',
+    ...shopData.map((item) => (
+      `${item.name} | Gross Sales: ${formatRs(item.revenue)} | Cash Sales: ${formatRs(item.cash)} | Expenses: ${formatRs(item.expenses)} | Gross Profit: ${formatRs(item.profit)} | Margin: ${item.margin.toFixed(1)}%`
+    )),
+  ]
+
+  const printReport = () => window.print()
+
+  const emailReport = () => {
+    if (!hasData) return
+    const recipient = window.prompt('Enter email address')
+    if (!recipient) return
+    window.location.href = `mailto:${recipient.trim()}?subject=${encodeURIComponent(reportSubject)}&body=${encodeURIComponent(reportLines.join('\n'))}`
+  }
 
   return (
     <div className="pb-10">
       <PageHeader
         title="Monthly Reports"
-        subtitle="Business performance analytics"
+        subtitle="Summary and detail reports for banks and legal authorities"
         action={(
           <div className="flex items-center gap-3">
             <button onClick={() => setSelectedMonth(new Date(year, month - 2, 1))} className="p-2 hover:bg-gray-100 rounded-lg">←</button>
@@ -180,14 +171,25 @@ export default function ReportsPage() {
               className="px-3 py-2 border rounded-xl text-sm font-bold"
             />
             <button onClick={() => setSelectedMonth(new Date(year, month, 1))} className="p-2 hover:bg-gray-100 rounded-lg">→</button>
+            <button onClick={printReport} disabled={!hasData}
+              className="px-3 py-2 text-sm rounded-lg font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 disabled:opacity-40">
+              Print
+            </button>
+            <button onClick={printReport} disabled={!hasData}
+              className="px-3 py-2 text-sm rounded-lg font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 disabled:opacity-40">
+              Export PDF
+            </button>
+            <button onClick={emailReport} disabled={!hasData}
+              className="px-3 py-2 text-sm rounded-lg font-medium bg-primary-700 text-white hover:bg-primary-800 disabled:opacity-40">
+              Email
+            </button>
           </div>
         )}
       />
 
       <div className="card mb-6 flex flex-wrap items-center justify-end gap-4">
         <div className="flex flex-wrap gap-2">
-          {['monthly', 'expense', 'items', 'credit', 'profit']
-            .filter((key) => key !== 'profit' || isSuperAdmin)
+          {['monthly', 'business']
             .map((key) => (
               <button
                 key={key}
@@ -198,13 +200,9 @@ export default function ReportsPage() {
               >
                 {key === 'monthly'
                   ? 'Summary'
-                  : key === 'expense'
-                    ? 'Expenses by Category'
-                    : key === 'items'
-                      ? 'Expenses by Item'
-                      : key === 'credit'
-                        ? 'Credits'
-                        : 'Profit'}
+                  : key === 'business'
+                    ? 'Business Summary'
+                    : key}
               </button>
             ))}
         </div>
@@ -237,11 +235,10 @@ export default function ReportsPage() {
                   <thead>
                     <tr className="bg-gray-50 text-gray-500 border-b">
                       <th className="p-3 text-left">Department</th>
-                      <th className="p-3 text-right">Revenue</th>
-                      <th className="p-3 text-right">Credits</th>
-                      <th className="p-3 text-right text-green-700">Calculated Sales</th>
+                      <th className="p-3 text-right">Cash Sales</th>
+                      <th className="p-3 text-right text-green-700">Gross Sales</th>
                       <th className="p-3 text-right">Expenses</th>
-                      <th className="p-3 text-right text-primary-700">Profit</th>
+                      <th className="p-3 text-right text-primary-700">Gross Profit</th>
                       <th className="p-3 text-right">Margin</th>
                     </tr>
                   </thead>
@@ -250,7 +247,6 @@ export default function ReportsPage() {
                       <tr key={item.code} className="border-b hover:bg-gray-50">
                         <td className="p-3 font-bold">{item.name}</td>
                         <td className="p-3 text-right">{formatRs(item.cash)}</td>
-                        <td className="p-3 text-right text-orange-500">{formatRs(item.credits)}</td>
                         <td className="p-3 text-right font-bold text-green-700 bg-green-50/30">{formatRs(item.revenue)}</td>
                         <td className="p-3 text-right text-red-500">{formatRs(item.expenses)}</td>
                         <td className="p-3 text-right font-bold text-primary-700">{formatRs(item.profit)}</td>
@@ -291,120 +287,60 @@ export default function ReportsPage() {
             </>
           )}
 
-          {reportType === 'expense' && (
-            expenseData.length === 0 ? (
-              <EmptyState icon={BarChart3} title="No monthly expenses" description="No expense records were found for this month." />
-            ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="card h-[400px]">
-                  <h3 className="font-bold mb-4">Expenses by Category</h3>
-                  <ResponsiveContainer>
-                    <PieChart>
-                      <Pie
-                        data={expenseData}
-                        cx="50%"
-                        cy="50%"
-                        outerRadius={120}
-                        dataKey="value"
-                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                      >
-                        {expenseData.map((_, index) => <Cell key={index} fill={COLORS[index % COLORS.length]} />)}
-                      </Pie>
-                      <Tooltip formatter={(value) => formatRs(value)} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="card">
-                  <h3 className="font-bold mb-4">Category Details</h3>
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b text-gray-500">
-                        <th className="pb-2 text-left">Category</th>
-                        <th className="pb-2 text-right">Amount</th>
-                        <th className="pb-2 text-right">%</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {expenseData.map((item) => (
-                        <tr key={item.name} className="border-b">
-                          <td className="py-2 font-medium">{item.name}</td>
-                          <td className="py-2 text-right font-bold text-red-600">{formatRs(item.value)}</td>
-                          <td className="py-2 text-right text-gray-500">{(totalExpenses > 0 ? (item.value / totalExpenses) * 100 : 0).toFixed(1)}%</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )
-          )}
-
-          {reportType === 'items' && (
-            topItemsData.length === 0 ? (
-              <EmptyState icon={BarChart3} title="No itemized expenses" description="No itemized expense records were found for this month." />
-            ) : (
-              <div className="card">
-                <h3 className="font-bold mb-6">Top Itemized Expenses</h3>
-                <div className="h-[600px]">
-                  <ResponsiveContainer>
-                    <BarChart data={topItemsData.slice(0, 30)} layout="vertical" margin={{ left: 40, right: 100 }}>
-                      <CartesianGrid strokeDasharray="3 3" horizontal vertical={false} />
-                      <XAxis type="number" hide />
-                      <YAxis dataKey="name" type="category" width={180} tick={{ fontSize: 11, fontWeight: 500 }} />
-                      <Tooltip formatter={(value) => formatRs(value)} />
-                      <Bar dataKey="value" fill="#3f51b5" radius={[0, 4, 4, 0]} barSize={25}>
-                        <LabelList dataKey="value" position="right" formatter={(value) => formatRs(value)} style={{ fontSize: 12, fontWeight: 'bold', fill: '#4b5563' }} />
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-            )
-          )}
-
-          {reportType === 'credit' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="card h-[400px]">
-                <h3 className="font-bold mb-4">Credit Status</h3>
-                <ResponsiveContainer>
-                  <PieChart>
-                    <Pie
-                      data={creditData}
-                      cx="50%"
-                      cy="50%"
-                      outerRadius={120}
-                      dataKey="value"
-                      label={({ name, value }) => `${name}: ${formatRs(value)}`}
-                    >
-                      <Cell fill="#22c55e" />
-                      <Cell fill="#ef4444" />
-                    </Pie>
-                    <Tooltip formatter={(value) => formatRs(value)} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="flex flex-col gap-4">
-                {creditData.map((item) => (
-                  <div key={item.name} className={`card text-center p-8 border-l-8 ${item.name === 'Paid' ? 'border-green-500' : 'border-red-500'}`}>
-                    <p className="text-sm font-bold uppercase text-gray-500">{item.name} Credits</p>
-                    <p className="text-4xl font-bold mt-2">{formatRs(item.value)}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {reportType === 'profit' && profitData && (
+          {reportType === 'business' && (
             <div className="space-y-6">
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-                <div className="card border-b-4 border-green-500"><p className="text-xs font-bold text-gray-500">REVENUE</p><p className="text-xl font-bold">{formatRs(profitData.totalRevenue)}</p></div>
-                <div className="card border-b-4 border-red-500"><p className="text-xs font-bold text-gray-500">OPERATING EXP.</p><p className="text-xl font-bold">{formatRs(profitData.totalExpenses)}</p></div>
-                <div className="card border-b-4 border-blue-500"><p className="text-xs font-bold text-gray-500">GROSS PROFIT</p><p className="text-xl font-bold">{formatRs(profitData.grossProfit)}</p></div>
-                <div className="card border-b-4 border-orange-500"><p className="text-xs font-bold text-gray-500">STAFF SALARIES</p><p className="text-xl font-bold">{formatRs(profitData.totalSalaries)}</p></div>
-                <div className="card bg-primary-50 border-b-4 border-primary-500"><p className="text-xs font-bold text-primary-700">NET PROFIT</p><p className="text-xl font-bold">{formatRs(profitData.netProfit)}</p><p className="text-xs text-primary-700 mt-1">Fixed expenses: {formatRs(profitData.fixedMonthlyExpenses)}</p></div>
+              <div className="card">
+                <h3 className="font-bold text-gray-800 mb-1">Business Summary Report</h3>
+                <p className="text-xs text-gray-500 mb-4">
+                  Standard summary suitable for bank and tax supporting documentation.
+                </p>
+                <table className="w-full text-sm">
+                  <tbody>
+                    {businessSummaryRows.map((row) => (
+                      <tr key={row.label} className="border-b last:border-b-0">
+                        <td className="py-2.5 pr-4 text-gray-500">{row.label}</td>
+                        <td className="py-2.5 text-right font-semibold text-gray-800">{row.value}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="card overflow-x-auto">
+                <h3 className="font-bold text-gray-800 mb-4">Department Financial Breakdown</h3>
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-gray-50 text-gray-500 border-b">
+                      <th className="p-3 text-left">Department</th>
+                      <th className="p-3 text-right">Gross Sales</th>
+                      <th className="p-3 text-right">Cash Sales</th>
+                      <th className="p-3 text-right">Operating Expenses</th>
+                      <th className="p-3 text-right">Gross Profit</th>
+                      <th className="p-3 text-right">Profit Margin</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shopData.map((item) => (
+                      <tr key={item.code} className="border-b">
+                        <td className="p-3 font-semibold">{item.name}</td>
+                        <td className="p-3 text-right">{formatRs(item.revenue)}</td>
+                        <td className="p-3 text-right text-green-700">{formatRs(item.cash)}</td>
+                        <td className="p-3 text-right text-red-600">{formatRs(item.expenses)}</td>
+                        <td className="p-3 text-right text-primary-700 font-semibold">{formatRs(item.profit)}</td>
+                        <td className="p-3 text-right font-semibold">{item.margin.toFixed(1)}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="card bg-gray-50 border border-gray-200 text-xs text-gray-600">
+                This report is generated from closed monthly records in OSS Dashboard and reflects operational
+                totals for the selected period.
               </div>
             </div>
           )}
+
         </div>
       )}
     </div>
