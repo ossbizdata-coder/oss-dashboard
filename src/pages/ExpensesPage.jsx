@@ -122,6 +122,29 @@ export default function ExpensesPage() {
 
   const monthlyTotal = monthlyExpenses.reduce((sum, expense) => sum + (expense.amount || 0), 0)
   const filteredMonthlyTotal = filteredMonthlyExpenses.reduce((sum, expense) => sum + (expense.amount || 0), 0)
+  const categoryData = useMemo(() => {
+    const categoryTotals = monthlyExpenses.reduce((acc, expense) => {
+      const typeName = sanitizeDisplayText(expense.expenseTypeName, 'Other')
+      acc[typeName] = (acc[typeName] || 0) + Number(expense.amount || 0)
+      return acc
+    }, {})
+    return Object.entries(categoryTotals)
+      .map(([name, value]) => ({ name, value }))
+      .filter((item) => item.value > 0)
+      .sort((left, right) => right.value - left.value)
+  }, [monthlyExpenses])
+  const topItemsData = useMemo(() => {
+    const itemTotals = monthlyExpenses.reduce((acc, expense) => {
+      const typeName = sanitizeDisplayText(expense.expenseTypeName, 'Other')
+      const itemName = sanitizeDisplayText(expense.description, typeName)
+      acc[itemName] = (acc[itemName] || 0) + Number(expense.amount || 0)
+      return acc
+    }, {})
+    return Object.entries(itemTotals)
+      .map(([name, value]) => ({ name, value }))
+      .filter((item) => item.value > 0)
+      .sort((left, right) => right.value - left.value)
+  }, [monthlyExpenses])
 
   const monthlyExpenseTypeTotals = useMemo(() => (
     monthlyExpenses.reduce((acc, expense) => {
@@ -325,110 +348,83 @@ export default function ExpensesPage() {
             filteredMonthlyExpenses.length === 0 ? (
               <EmptyState icon={Receipt} title="No monthly expenses" description="No expense records were found for the selected month." />
             ) : tab === 'category' ? (
-              (() => {
-                const categoryTotals = filteredMonthlyExpenses.reduce((acc, expense) => {
-                  const typeName = sanitizeDisplayText(expense.expenseTypeName, 'Other')
-                  acc[typeName] = (acc[typeName] || 0) + Number(expense.amount || 0)
-                  return acc
-                }, {})
-                const categoryData = Object.entries(categoryTotals)
-                  .map(([name, value]) => ({ name, value }))
-                  .sort((left, right) => right.value - left.value)
-
-                return (
-                  <div className="card mb-6">
-                    <div className="mb-5">
-                      <h2 className="font-semibold text-gray-800">Expenses by Category</h2>
-                      <p className="text-sm text-gray-500 mt-1">Distribution of monthly expenses grouped by category.</p>
+              <div className="card mb-6">
+                <div className="mb-5">
+                  <h2 className="font-semibold text-gray-800">Expenses by Category</h2>
+                  <p className="text-sm text-gray-500 mt-1">Distribution of monthly expenses grouped by category.</p>
+                </div>
+                {loadingMonthly ? <LoadingSpinner /> : (
+                  categoryData.length === 0 ? (
+                    <EmptyState icon={Receipt} title="No monthly expenses" description="No expense records were found for the selected month." />
+                  ) : (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <div className="h-[400px]">
+                        <ResponsiveContainer>
+                          <PieChart>
+                            <Pie
+                              data={categoryData}
+                              cx="50%"
+                              cy="50%"
+                              outerRadius={120}
+                              dataKey="value"
+                              label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                            >
+                              {categoryData.map((_, index) => <Cell key={index} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}
+                            </Pie>
+                            <Tooltip formatter={(value) => formatRs(value)} />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      </div>
+                      <div>
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="border-b text-gray-500">
+                              <th className="pb-2 text-left">Category</th>
+                              <th className="pb-2 text-right">Amount</th>
+                              <th className="pb-2 text-right">%</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {categoryData.map((item) => (
+                              <tr key={item.name} className="border-b">
+                                <td className="py-2 font-medium">{item.name}</td>
+                                <td className="py-2 text-right font-bold text-red-600">{formatRs(item.value)}</td>
+                                <td className="py-2 text-right text-gray-500">{(monthlyTotal > 0 ? (item.value / monthlyTotal) * 100 : 0).toFixed(1)}%</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
-                    {loadingMonthly ? <LoadingSpinner /> : (
-                      categoryData.length === 0 ? (
-                        <EmptyState icon={Receipt} title="No monthly expenses" description="No expense records were found for the selected month." />
-                      ) : (
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                          <div className="h-[400px]">
-                            <ResponsiveContainer>
-                              <PieChart>
-                                <Pie
-                                  data={categoryData}
-                                  cx="50%"
-                                  cy="50%"
-                                  outerRadius={120}
-                                  dataKey="value"
-                                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                                >
-                                  {categoryData.map((_, index) => <Cell key={index} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}
-                                </Pie>
-                                <Tooltip formatter={(value) => formatRs(value)} />
-                              </PieChart>
-                            </ResponsiveContainer>
-                          </div>
-                          <div>
-                            <table className="w-full text-sm">
-                              <thead>
-                                <tr className="border-b text-gray-500">
-                                  <th className="pb-2 text-left">Category</th>
-                                  <th className="pb-2 text-right">Amount</th>
-                                  <th className="pb-2 text-right">%</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {categoryData.map((item) => (
-                                  <tr key={item.name} className="border-b">
-                                    <td className="py-2 font-medium">{item.name}</td>
-                                    <td className="py-2 text-right font-bold text-red-600">{formatRs(item.value)}</td>
-                                    <td className="py-2 text-right text-gray-500">{(filteredMonthlyTotal > 0 ? (item.value / filteredMonthlyTotal) * 100 : 0).toFixed(1)}%</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-                      )
-                    )}
-                  </div>
-                )
-              })()
+                  )
+                )}
+              </div>
             ) : tab === 'items' ? (
-              (() => {
-                const itemTotals = filteredMonthlyExpenses.reduce((acc, expense) => {
-                  const typeName = sanitizeDisplayText(expense.expenseTypeName, 'Other')
-                  const itemName = sanitizeDisplayText(expense.description, typeName)
-                  acc[itemName] = (acc[itemName] || 0) + Number(expense.amount || 0)
-                  return acc
-                }, {})
-                const topItemsData = Object.entries(itemTotals)
-                  .map(([name, value]) => ({ name, value }))
-                  .sort((left, right) => right.value - left.value)
-
-                return (
-                  <div className="card mb-6">
-                    <div className="mb-5">
-                      <h2 className="font-semibold text-gray-800">Expenses by Item</h2>
-                      <p className="text-sm text-gray-500 mt-1">Top monthly itemized expenses for the selected filters.</p>
+              <div className="card mb-6">
+                <div className="mb-5">
+                  <h2 className="font-semibold text-gray-800">Expenses by Item</h2>
+                  <p className="text-sm text-gray-500 mt-1">Top monthly itemized expenses for the selected month.</p>
+                </div>
+                {loadingMonthly ? <LoadingSpinner /> : (
+                  topItemsData.length === 0 ? (
+                    <EmptyState icon={Receipt} title="No itemized expenses" description="No itemized expense records were found for the selected month." />
+                  ) : (
+                    <div className="h-[600px]">
+                      <ResponsiveContainer>
+                        <BarChart data={topItemsData.slice(0, 30)} layout="vertical" margin={{ left: 40, right: 100 }}>
+                          <CartesianGrid strokeDasharray="3 3" horizontal vertical={false} />
+                          <XAxis type="number" hide />
+                          <YAxis dataKey="name" type="category" width={180} tick={{ fontSize: 11, fontWeight: 500 }} />
+                          <Tooltip formatter={(value) => formatRs(value)} />
+                          <Bar dataKey="value" fill="#3f51b5" radius={[0, 4, 4, 0]} barSize={25}>
+                            <LabelList dataKey="value" position="right" formatter={(value) => formatRs(value)} style={{ fontSize: 12, fontWeight: 'bold', fill: '#4b5563' }} />
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
                     </div>
-                    {loadingMonthly ? <LoadingSpinner /> : (
-                      topItemsData.length === 0 ? (
-                        <EmptyState icon={Receipt} title="No itemized expenses" description="No itemized expense records were found for the selected month." />
-                      ) : (
-                        <div className="h-[600px]">
-                          <ResponsiveContainer>
-                            <BarChart data={topItemsData.slice(0, 30)} layout="vertical" margin={{ left: 40, right: 100 }}>
-                              <CartesianGrid strokeDasharray="3 3" horizontal vertical={false} />
-                              <XAxis type="number" hide />
-                              <YAxis dataKey="name" type="category" width={180} tick={{ fontSize: 11, fontWeight: 500 }} />
-                              <Tooltip formatter={(value) => formatRs(value)} />
-                              <Bar dataKey="value" fill="#3f51b5" radius={[0, 4, 4, 0]} barSize={25}>
-                                <LabelList dataKey="value" position="right" formatter={(value) => formatRs(value)} style={{ fontSize: 12, fontWeight: 'bold', fill: '#4b5563' }} />
-                              </Bar>
-                            </BarChart>
-                          </ResponsiveContainer>
-                        </div>
-                      )
-                    )}
-                  </div>
-                )
-              })()
+                  )
+                )}
+              </div>
             ) : (
               <>
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-5">
