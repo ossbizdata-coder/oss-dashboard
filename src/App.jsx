@@ -15,6 +15,7 @@ import MonthlyPage from './pages/MonthlyPage.jsx'
 import ExpensesPage from './pages/ExpensesPage.jsx'
 import AnalysisPage from './pages/AnalysisPage.jsx'
 import UsersPage from './pages/UsersPage.jsx'
+import OneStopTransportPage from './pages/OneStopTransportPage.jsx'
 
 function PrivateRoute({ children }) {
   const { isLoggedIn, hasAccess } = useAuth()
@@ -70,6 +71,7 @@ export default function App() {
             <Route path="reports" element={<ReportsPage />} />
             <Route path="analysis" element={<OwnerRoute><AnalysisPage /></OwnerRoute>} />
             <Route path="monthly" element={<SuperAdminRoute><MonthlyPage /></SuperAdminRoute>} />
+            <Route path="one-stop-transport" element={<SuperAdminRoute><OneStopTransportPage /></SuperAdminRoute>} />
             <Route path="users" element={<SuperAdminRoute><UsersPage /></SuperAdminRoute>} />
             <Route path="audit-logs" element={<AuditLogsPage />} />
             <Route path="settings" element={<SuperAdminRoute><SettingsPage /></SuperAdminRoute>} />

@@ -198,6 +198,13 @@ export const userApi = {
   delete: (id) => api.delete(`/users/${id}`),
 }
 
+// ── ONE STOP TRANSPORT ─────────────────────────────────────────────────────
+export const ostApi = {
+  getMonthlySummary: (year, month) => api.get('/ost/work-session/monthly', { params: { year, month } }),
+  getDailySummary: (date) => api.get('/ost/daily-summary', { params: { date, all: true } }),
+  getBankDeposits: () => api.get('/ost/bank-deposit', { params: { all: true } }),
+}
+
 // ── FOOD HUT ───────────────────────────────────────────────────────────────
 export const foodhutApi = {
   getItems: () => api.get('/items'),
