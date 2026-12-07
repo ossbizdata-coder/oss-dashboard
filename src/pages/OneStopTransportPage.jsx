@@ -123,45 +123,15 @@ export default function OneStopTransportPage() {
       {loading ? <LoadingSpinner size="lg" /> : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mb-6">
-            <div className="stat-card"><p className="text-sm text-gray-500">Monthly Income</p><p className="text-xl font-bold text-green-700 mt-1">{formatRs(income)}</p></div>
-            <div className="stat-card"><p className="text-sm text-gray-500">Monthly Expenses</p><p className="text-xl font-bold text-red-700 mt-1">{formatRs(expenses)}</p></div>
+            <div className="stat-card"><p className="text-sm text-gray-500">Income</p><p className="text-xl font-bold text-green-700 mt-1">{formatRs(income)}</p></div>
+            <div className="stat-card"><p className="text-sm text-gray-500">Expenses</p><p className="text-xl font-bold text-red-700 mt-1">{formatRs(expenses)}</p></div>
             <div className="stat-card"><p className="text-sm text-gray-500">Monthly Profit</p><p className="text-xl font-bold text-blue-700 mt-1">{formatRs(profit)}</p></div>
             <div className="stat-card"><p className="text-sm text-gray-500">YTD Profit</p><p className="text-xl font-bold text-purple-700 mt-1">{formatRs(ytdProfit)}</p></div>
             <div className="stat-card"><p className="text-sm text-gray-500">Bank Payments</p><p className="text-xl font-bold text-amber-700 mt-1">{formatRs(bankPayments)}</p></div>
             <div className="stat-card"><p className="text-sm text-gray-500">Distance</p><p className="text-xl font-bold text-gray-800 mt-1">{distance.toLocaleString()} km</p></div>
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-6">
-            <div className="card xl:col-span-2">
-              <h2 className="text-lg font-bold text-gray-800 mb-4">Monthly Financial Trend</h2>
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={trend}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" />
-                    <YAxis />
-                    <Tooltip formatter={(value) => formatRs(value)} />
-                    <Legend />
-                    <Bar dataKey="Income" fill="#16a34a" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="Expenses" fill="#dc2626" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="Profit" fill="#2563eb" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            <div className="card">
-              <h2 className="text-lg font-bold text-gray-800 mb-4">YTD Summary</h2>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between p-3 rounded-xl bg-green-50"><span className="flex items-center gap-2 text-sm text-green-800"><TrendingUp size={16}/> Income</span><strong>{formatRs(ytdIncome)}</strong></div>
-                <div className="flex items-center justify-between p-3 rounded-xl bg-red-50"><span className="flex items-center gap-2 text-sm text-red-800"><TrendingDown size={16}/> Expenses</span><strong>{formatRs(ytdExpenses)}</strong></div>
-                <div className="flex items-center justify-between p-3 rounded-xl bg-blue-50"><span className="flex items-center gap-2 text-sm text-blue-800"><DollarSign size={16}/> Profit</span><strong>{formatRs(ytdProfit)}</strong></div>
-                <div className="flex items-center justify-between p-3 rounded-xl bg-amber-50"><span className="flex items-center gap-2 text-sm text-amber-800"><Landmark size={16}/> Bank payments</span><strong>{formatRs(bankPayments)}</strong></div>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-6">
             <div className="card">
               <h2 className="text-lg font-bold text-gray-800 mb-4">Bank Payments by Bank</h2>
               {bankBreakdown.length === 0 ? (
@@ -201,6 +171,36 @@ export default function OneStopTransportPage() {
                   </table>
                 </div>
               )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+            <div className="card xl:col-span-2">
+              <h2 className="text-lg font-bold text-gray-800 mb-4">Monthly Financial Trend</h2>
+              <div className="h-72">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={trend}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="name" />
+                    <YAxis />
+                    <Tooltip formatter={(value) => formatRs(value)} />
+                    <Legend />
+                    <Bar dataKey="Income" fill="#16a34a" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Expenses" fill="#dc2626" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Profit" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="card">
+              <h2 className="text-lg font-bold text-gray-800 mb-4">YTD Summary</h2>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between p-3 rounded-xl bg-green-50"><span className="flex items-center gap-2 text-sm text-green-800"><TrendingUp size={16}/> Income</span><strong>{formatRs(ytdIncome)}</strong></div>
+                <div className="flex items-center justify-between p-3 rounded-xl bg-red-50"><span className="flex items-center gap-2 text-sm text-red-800"><TrendingDown size={16}/> Expenses</span><strong>{formatRs(ytdExpenses)}</strong></div>
+                <div className="flex items-center justify-between p-3 rounded-xl bg-blue-50"><span className="flex items-center gap-2 text-sm text-blue-800"><DollarSign size={16}/> Profit</span><strong>{formatRs(ytdProfit)}</strong></div>
+                <div className="flex items-center justify-between p-3 rounded-xl bg-amber-50"><span className="flex items-center gap-2 text-sm text-amber-800"><Landmark size={16}/> Bank payments</span><strong>{formatRs(bankPayments)}</strong></div>
+              </div>
             </div>
           </div>
         </>
