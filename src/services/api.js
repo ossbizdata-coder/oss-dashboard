@@ -198,6 +198,11 @@ export const userApi = {
   delete: (id) => api.delete(`/users/${id}`),
 }
 
+// ── SYSTEM MONITOR ───────────────────────────────────────────────────────────
+export const systemApi = {
+  getStatus: () => api.get('/system/status'),
+}
+
 // ── ONE STOP TRANSPORT ─────────────────────────────────────────────────────
 export const ostApi = {
   getMonthlySummary: (year, month) => api.get('/ost/work-session/monthly', { params: { year, month } }),

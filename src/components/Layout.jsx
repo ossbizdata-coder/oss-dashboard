@@ -3,7 +3,7 @@ import { useAuth } from '../contexts/AuthContext.jsx'
 import {
   LayoutDashboard, Store, Users, CreditCard,
   BarChart3, Shield, Settings, LogOut, Menu, CalendarDays, Receipt,
-  AlertTriangle, Brain, CarFront
+  AlertTriangle, Brain, CarFront, Server
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import clsx from 'clsx'
@@ -19,6 +19,7 @@ const navItems = [
   { to: '/monthly', label: 'Business Summary', icon: CalendarDays, superAdminOnly: true },
   { to: '/one-stop-transport', label: 'OneStopTransport', icon: CarFront, superAdminOnly: true },
   { to: '/analysis', label: 'Analysis', icon: Brain, ownerOnly: true },
+  { to: '/server-monitor', label: 'Server Monitor', icon: Server, ownerOnly: true },
   { to: '/audit-logs', label: 'Audit Logs', icon: Shield, superAdminOnly: true },
   { to: '/users', label: 'Users', icon: Users, superAdminOnly: true },
   { to: '/settings',   label: 'Stettings', icon: Settings, superAdminOnly: true },

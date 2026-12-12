@@ -43,6 +43,11 @@ A **React + Tailwind CSS** web dashboard for the business owner to monitor and m
 - Search by user, action, entity
 - Color-coded action badges
 
+### 🖥️ Server Monitor *(Owner userId=1 only)*
+- Live status for application and database
+- JVM memory usage, CPU load, disk utilization
+- Auto-refresh for near real-time operational monitoring
+
 ### ⚙️ Settings *(SUPERADMIN)*
 - All users list with roles
 - Expense type management (add / delete)
@@ -141,4 +146,3 @@ server {
 npm run build
 sudo cp -r dist/* /var/www/oss-dashboard/
 ```
-
