@@ -58,7 +58,9 @@ export default function ServerMonitorPage() {
       const response = await systemApi.getStatus()
       setData(response?.data || null)
     } catch (e) {
-      setError(e?.response?.data?.error || 'Failed to load server status.')
+      const payload = e?.response?.data
+      const message = (typeof payload === 'string' ? payload : payload?.error) || 'Failed to load server status.'
+      setError(message)
     } finally {
       setChecking(false)
     }
